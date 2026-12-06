@@ -37,8 +37,19 @@ function VoterDashboard() {
         }
     };
 
-    useEffect(() => {
+        useEffect(() => {
         loadElections();
+
+        const loadBiometricStatus = async () => {
+            try {
+                const response = await API.get("/webauthn/status");
+                setBiometricRegistered(Boolean(response.data.registered));
+            } catch (error) {
+                console.error("Biometric status error:", error);
+            }
+        };
+
+        loadBiometricStatus();
     }, []);
 
     const registerBiometric = async () => {
