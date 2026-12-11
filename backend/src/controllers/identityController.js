@@ -57,9 +57,22 @@ async function hasValidFileSignature(filePath) {
   }
 }
 
+// Normalise a name so "A. Kumar" and "a kumar" compare as equal.
+function normalizeName(value) {
+  return String(value || "")
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
 // POST /api/identity/submit
 // Save only the last four Aadhaar digits and EPIC number.
 // Never request or store an Aadhaar OTP.
+//
+// The EPIC number must exist on the (simulated) electoral roll, the
+// name on the roll must match the voter's account name, one EPIC can
+// belong to one account only, and details are locked once verified.
 async function submitIdentity(req, res) {
   try {
     if (req.user.role !== "VOTER") {
@@ -83,28 +96,104 @@ async function submitIdentity(req, res) {
       });
     }
 
-    await pool.query(
-      `INSERT INTO identity_verifications
-        (user_id, aadhaar_last4, epic_number,
-         aadhaar_status, voter_id_status, aadhaar_qr_status)
-       VALUES (?, ?, ?, 'PENDING', 'PENDING', 'NOT_CHECKED')
-       ON DUPLICATE KEY UPDATE
-         aadhaar_last4 = VALUES(aadhaar_last4),
-         epic_number = VALUES(epic_number),
-         aadhaar_status = IF(aadhaar_status = 'VERIFIED',
-                             aadhaar_status, 'PENDING'),
-         voter_id_status = IF(voter_id_status = 'VERIFIED',
-                              voter_id_status, 'PENDING'),
-         aadhaar_qr_status = IF(aadhaar_qr_status = 'VERIFIED',
-                                aadhaar_qr_status, 'NOT_CHECKED'),
-         reviewed_by = NULL,
-         reviewed_at = NULL,
-         review_notes = NULL`,
-      [req.user.id, aadhaarLast4, epicNumber]
+    // Details cannot be changed after either identity is verified.
+    const [existing] = await pool.query(
+      `SELECT aadhaar_status, voter_id_status
+       FROM identity_verifications
+       WHERE user_id = ?`,
+      [req.user.id]
     );
 
+    if (
+      existing.length &&
+      (existing[0].aadhaar_status === "VERIFIED" ||
+        existing[0].voter_id_status === "VERIFIED")
+    ) {
+      return res.status(409).json({
+        message:
+          "Identity details are locked after verification. Contact an administrator.",
+      });
+    }
+
+    // The EPIC number must exist on the electoral roll.
+    const [rollRows] = await pool.query(
+      `SELECT full_name, constituency
+       FROM electoral_roll
+       WHERE epic_number = ?`,
+      [epicNumber]
+    );
+
+    if (!rollRows.length) {
+      return res.status(400).json({
+        message: "This EPIC number was not found on the electoral roll.",
+      });
+    }
+
+    // The roll entry must belong to the person registering.
+    const [userRows] = await pool.query(
+      `SELECT name FROM users WHERE id = ?`,
+      [req.user.id]
+    );
+
+    if (
+      !userRows.length ||
+      normalizeName(userRows[0].name) !== normalizeName(rollRows[0].full_name)
+    ) {
+      return res.status(400).json({
+        message:
+          "The name on your account does not match the electoral roll entry for this EPIC number.",
+      });
+    }
+
+    // One EPIC number can belong to one account only.
+    const [taken] = await pool.query(
+      `SELECT user_id
+       FROM identity_verifications
+       WHERE epic_number = ? AND user_id <> ?`,
+      [epicNumber, req.user.id]
+    );
+
+    if (taken.length) {
+      return res.status(409).json({
+        message: "This EPIC number is already registered to another account.",
+      });
+    }
+
+    try {
+      await pool.query(
+        `INSERT INTO identity_verifications
+          (user_id, aadhaar_last4, epic_number,
+           aadhaar_status, voter_id_status, aadhaar_qr_status)
+         VALUES (?, ?, ?, 'PENDING', 'PENDING', 'NOT_CHECKED')
+         ON DUPLICATE KEY UPDATE
+           aadhaar_last4 = VALUES(aadhaar_last4),
+           epic_number = VALUES(epic_number),
+           aadhaar_status = 'PENDING',
+           voter_id_status = 'PENDING',
+           aadhaar_qr_status = 'NOT_CHECKED',
+           reviewed_by = NULL,
+           reviewed_at = NULL,
+           review_notes = NULL`,
+        [req.user.id, aadhaarLast4, epicNumber]
+      );
+    } catch (insertError) {
+      // The unique key on epic_number is the final safety net.
+      if (insertError.code === "ER_DUP_ENTRY") {
+        return res.status(409).json({
+          message: "This EPIC number is already registered to another account.",
+        });
+      }
+
+      throw insertError;
+    }
+
     return res.status(200).json({
-      message: "Identity details saved. Upload both supporting documents.",
+      message:
+        "EPIC number found on the electoral roll" +
+        (rollRows[0].constituency
+          ? " (" + rollRows[0].constituency + ")"
+          : "") +
+        ". Identity details saved. Upload both supporting documents.",
     });
   } catch (error) {
     console.error("submitIdentity:", error);
