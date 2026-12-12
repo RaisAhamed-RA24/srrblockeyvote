@@ -15,7 +15,8 @@ const getPendingVoters = async (req, res) => {
             JOIN users u ON v.user_id = u.id
             WHERE u.status = 'PENDING'
               AND u.role = 'VOTER'
-        `);
+              AND u.organization_id = ?
+        `, [req.user.organizationId]);
 
         return res.json({
             success: true,
@@ -53,9 +54,9 @@ const approveVoter = async (req, res) => {
         const [users] = await connection.query(
             `SELECT id, name, role, status
              FROM users
-             WHERE id = ? AND role = 'VOTER'
+             WHERE id = ? AND role = 'VOTER' AND organization_id = ?
              FOR UPDATE`,
-            [numericUserId]
+            [numericUserId, req.user.organizationId]
         );
 
         if (users.length === 0) {

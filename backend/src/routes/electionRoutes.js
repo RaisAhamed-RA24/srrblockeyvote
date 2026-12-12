@@ -16,7 +16,7 @@ const router = express.Router();
 router.post(
     "/",
     authenticate,
-    authorize("ADMIN", "SUPER_ADMIN"),
+    authorize("ADMIN"),
     createElection
 );
 
@@ -29,7 +29,7 @@ router.get(
 router.put(
     "/:id/status",
     authenticate,
-    authorize("ADMIN", "SUPER_ADMIN"),
+    authorize("ADMIN"),
     updateElectionStatus
 );
 

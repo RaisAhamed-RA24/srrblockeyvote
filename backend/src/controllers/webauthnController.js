@@ -427,9 +427,9 @@ const adminResetBiometric = async (req, res) => {
         const [users] = await connection.query(
             `SELECT id
              FROM users
-             WHERE id = ? AND role = 'VOTER'
+             WHERE id = ? AND role = 'VOTER' AND organization_id = ?
              FOR UPDATE`,
-            [targetUserId]
+            [targetUserId, req.user.organizationId]
         );
 
         if (users.length === 0) {

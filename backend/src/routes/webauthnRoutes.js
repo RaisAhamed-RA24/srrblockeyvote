@@ -56,7 +56,7 @@ router.post(
 router.delete(
     "/:userId/reset",
     authenticate,
-    authorize("ADMIN", "SUPER_ADMIN"),
+    authorize("ADMIN"),
     adminResetBiometric
 );
 

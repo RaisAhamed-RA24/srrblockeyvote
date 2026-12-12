@@ -20,21 +20,21 @@ const router = express.Router();
 router.get(
     "/voters/pending",
     authenticate,
-    authorize("ADMIN", "SUPER_ADMIN"),
+    authorize("ADMIN"),
     getPendingVoters
 );
 
 router.put(
     "/voters/:userId/approve",
     authenticate,
-    authorize("ADMIN", "SUPER_ADMIN"),
+    authorize("ADMIN"),
     approveVoter
 );
 
 router.get(
     "/activity-logs",
     authenticate,
-    authorize("ADMIN", "SUPER_ADMIN"),
+    authorize("ADMIN"),
     getAdminActivityLogs
 );
 

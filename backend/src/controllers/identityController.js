@@ -10,6 +10,21 @@ const PRIVATE_UPLOAD_DIR = path.resolve(
   "../../private-identity-documents"
 );
 
+// True only if the user is a voter of the given organization.
+// Used so an administrator can never open another organization's records.
+async function isVoterInOrganization(userId, organizationId) {
+  if (!organizationId) return false;
+
+  const [rows] = await pool.query(
+    `SELECT id
+     FROM users
+     WHERE id = ? AND role = 'VOTER' AND organization_id = ?`,
+    [userId, organizationId]
+  );
+
+  return rows.length > 0;
+}
+
 async function safeDeleteFile(filePath) {
   if (!filePath) return;
 
@@ -358,7 +373,9 @@ async function getPendingIdentityReviews(req, res) {
               iv.submitted_at, iv.review_notes
        FROM identity_verifications iv
        JOIN users u ON u.id = iv.user_id
-       ORDER BY iv.submitted_at ASC`
+       WHERE u.organization_id = ?
+       ORDER BY iv.submitted_at ASC`,
+      [req.user.organizationId]
     );
 
     const submissions = rows.map((row) => ({
@@ -394,6 +411,10 @@ async function getIdentityDocument(req, res) {
 
     if (!["aadhaar", "voterId"].includes(type)) {
       return res.status(400).json({ message: "Invalid document type." });
+    }
+
+    if (!(await isVoterInOrganization(userId, req.user.organizationId))) {
+      return res.status(404).json({ message: "Document not found." });
     }
 
     const column =
@@ -459,6 +480,12 @@ async function reviewIdentity(req, res) {
   const aadhaarStatus = String(req.body.aadhaarStatus || "").toUpperCase();
   const voterIdStatus = String(req.body.voterIdStatus || "").toUpperCase();
   const reviewNotes = String(req.body.reviewNotes || "").trim().slice(0, 500);
+
+  if (!(await isVoterInOrganization(userId, req.user.organizationId))) {
+    return res.status(404).json({
+      message: "Identity submission not found.",
+    });
+  }
 
   const allowedStatuses = ["PENDING", "VERIFIED", "REJECTED"];
 
@@ -560,6 +587,12 @@ async function recordManualQrReview(req, res) {
     photoMatched,
     reviewNotes,
   } = req.body;
+
+  if (!(await isVoterInOrganization(userId, req.user.organizationId))) {
+    return res.status(404).json({
+      message: "Identity submission not found.",
+    });
+  }
 
   const supportedApps = [
     "UIDAI Aadhaar QR Scanner",
@@ -702,6 +735,12 @@ async function getQrAuditHistory(req, res) {
     if (!Number.isSafeInteger(userId) || userId <= 0) {
       return res.status(400).json({
         message: "Invalid voter ID.",
+      });
+    }
+
+    if (!(await isVoterInOrganization(userId, req.user.organizationId))) {
+      return res.status(404).json({
+        message: "No audit history found.",
       });
     }
 

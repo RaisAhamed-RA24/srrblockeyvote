@@ -126,9 +126,9 @@ const castVote = async (req, res) => {
         const [elections] = await connection.query(
             `SELECT id, status
              FROM elections
-             WHERE id = ?
+             WHERE id = ? AND organization_id = ?
              FOR SHARE`,
-            [electionIdNumber]
+            [electionIdNumber, req.user.organizationId]
         );
 
         if (elections.length === 0) {

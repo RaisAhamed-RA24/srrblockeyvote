@@ -14,6 +14,7 @@ const voteRoutes = require("./routes/voteRoutes");
 const resultRoutes = require("./routes/resultRoutes");
 const webauthnRoutes = require("./routes/webauthnRoutes");
 const identityRoutes = require("./routes/identityRoutes");
+const superAdminRoutes = require("./routes/superAdminRoutes");
 
 const app = express();
 
@@ -30,6 +31,7 @@ app.use("/api/elections", voteRoutes);
 app.use("/api/elections", resultRoutes);
 app.use("/api/webauthn", webauthnRoutes);
 app.use("/api/identity", identityRoutes);
+app.use("/api/superadmin", superAdminRoutes);
 // Health check
 app.get("/api/health", (req, res) => {
     res.json({

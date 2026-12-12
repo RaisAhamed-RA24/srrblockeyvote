@@ -23,15 +23,19 @@ const getAdminActivityLogs = async (req, res) => {
                 l.ip_address AS ipAddress,
                 l.created_at AS createdAt
              FROM admin_activity_logs l
-             LEFT JOIN users u ON u.id = l.admin_id
+             JOIN users u ON u.id = l.admin_id
+             WHERE u.organization_id = ?
              ORDER BY l.created_at DESC, l.id DESC
              LIMIT ? OFFSET ?`,
-            [limit, offset]
+            [req.user.organizationId, limit, offset]
         );
 
         const [countRows] = await pool.query(
             `SELECT COUNT(*) AS total
-             FROM admin_activity_logs`
+             FROM admin_activity_logs l
+             JOIN users u ON u.id = l.admin_id
+             WHERE u.organization_id = ?`,
+            [req.user.organizationId]
         );
 
         const total = Number(countRows[0].total);

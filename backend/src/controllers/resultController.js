@@ -16,8 +16,8 @@ const getResults = async (req, res) => {
         const [elections] = await pool.query(
             `SELECT id, title, status
              FROM elections
-             WHERE id = ?`,
-            [Number(electionId)]
+             WHERE id = ? AND organization_id = ?`,
+            [Number(electionId), req.user.organizationId]
         );
 
         if (elections.length === 0) {

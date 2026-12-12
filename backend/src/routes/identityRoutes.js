@@ -100,7 +100,7 @@ router.post(
 router.post(
   "/:userId/qr-review",
   authenticate,
-  authorize("ADMIN", "SUPER_ADMIN"),
+  authorize("ADMIN"),
   recordManualQrReview
 );
 router.get(
@@ -113,28 +113,28 @@ router.get(
 router.get(
   "/pending",
   authenticate,
-  authorize("ADMIN", "SUPER_ADMIN"),
+  authorize("ADMIN"),
   getPendingIdentityReviews
 );
 
 router.get(
   "/:userId/document/:type",
   authenticate,
-  authorize("ADMIN", "SUPER_ADMIN"),
+  authorize("ADMIN"),
   getIdentityDocument
 );
 
 router.get(
   "/:userId/qr-audit",
   authenticate,
-  authorize("ADMIN", "SUPER_ADMIN"),
+  authorize("ADMIN"),
   getQrAuditHistory
 );
 
 router.put(
   "/:userId/review",
   authenticate,
-  authorize("ADMIN", "SUPER_ADMIN"),
+  authorize("ADMIN"),
   reviewIdentity
 );
 

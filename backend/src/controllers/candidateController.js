@@ -49,9 +49,9 @@ const addCandidate = async (req, res) => {
         const [elections] = await connection.query(
             `SELECT id, title
              FROM elections
-             WHERE id = ?
+             WHERE id = ? AND organization_id = ?
              FOR UPDATE`,
-            [Number(electionId)]
+            [Number(electionId), req.user.organizationId]
         );
 
         if (elections.length === 0) {
@@ -137,11 +137,12 @@ const getCandidates = async (req, res) => {
         }
 
         const [candidates] = await pool.query(
-            `SELECT id, name, description
-             FROM candidates
-             WHERE election_id = ?
-             ORDER BY id ASC`,
-            [Number(electionId)]
+            `SELECT c.id, c.name, c.description
+             FROM candidates c
+             JOIN elections e ON e.id = c.election_id
+             WHERE c.election_id = ? AND e.organization_id = ?
+             ORDER BY c.id ASC`,
+            [Number(electionId), req.user.organizationId]
         );
 
         return res.json({

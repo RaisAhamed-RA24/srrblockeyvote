@@ -44,13 +44,14 @@ const createElection = async (req, res) => {
 
         const [result] = await connection.query(
             `INSERT INTO elections
-                (title, description, start_time, end_time, status)
-             VALUES (?, ?, ?, ?, 'DRAFT')`,
+                (title, description, start_time, end_time, status, organization_id)
+             VALUES (?, ?, ?, ?, 'DRAFT', ?)`,
             [
                 normalizedTitle,
                 normalizedDescription,
                 start_time || null,
-                end_time || null
+                end_time || null,
+                req.user.organizationId
             ]
         );
 
@@ -103,7 +104,9 @@ const getElections = async (req, res) => {
         const [elections] = await pool.query(
             `SELECT *
              FROM elections
-             ORDER BY created_at DESC`
+             WHERE organization_id = ?
+             ORDER BY created_at DESC`,
+            [req.user.organizationId]
         );
 
         return res.json({
@@ -158,9 +161,9 @@ const updateElectionStatus = async (req, res) => {
         const [elections] = await connection.query(
             `SELECT id, title, status
              FROM elections
-             WHERE id = ?
+             WHERE id = ? AND organization_id = ?
              FOR UPDATE`,
-            [Number(id)]
+            [Number(id), req.user.organizationId]
         );
 
         if (elections.length === 0) {

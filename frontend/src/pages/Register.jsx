@@ -8,7 +8,8 @@ function Register() {
         name: "",
         email: "",
         password: "",
-        confirmPassword: ""
+        confirmPassword: "",
+        organizationCode: ""
     });
 
     const [message, setMessage] = useState("");
@@ -32,7 +33,8 @@ function Register() {
             !form.name ||
             !form.email ||
             !form.password ||
-            !form.confirmPassword
+            !form.confirmPassword ||
+            !form.organizationCode
         ) {
             setError("Please fill all fields.");
             return;
@@ -49,7 +51,8 @@ function Register() {
             await API.post("/auth/register", {
                 name: form.name,
                 email: form.email,
-                password: form.password
+                password: form.password,
+                organizationCode: form.organizationCode
             });
 
             setMessage(
@@ -60,7 +63,8 @@ function Register() {
                 name: "",
                 email: "",
                 password: "",
-                confirmPassword: ""
+                confirmPassword: "",
+                organizationCode: ""
             });
 
         } catch (error) {
@@ -125,6 +129,18 @@ function Register() {
                             value={form.email}
                             onChange={handleChange}
                             placeholder="Enter your email"
+                        />
+                    </div>
+
+                    <div className="form-field">
+                        <label>Organization Code</label>
+
+                        <input
+                            type="text"
+                            name="organizationCode"
+                            value={form.organizationCode}
+                            onChange={handleChange}
+                            placeholder="Code given by your organization"
                         />
                     </div>
 

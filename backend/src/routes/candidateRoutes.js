@@ -15,7 +15,7 @@ const router = express.Router();
 router.post(
     "/:electionId/candidates",
     authenticate,
-    authorize("ADMIN", "SUPER_ADMIN"),
+    authorize("ADMIN"),
     addCandidate
 );
 

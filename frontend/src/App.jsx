@@ -1,6 +1,7 @@
 import { useState } from "react";
 import API from "./api";
 import AdminDashboard from "./pages/AdminDashboard";
+import SuperAdminDashboard from "./pages/SuperAdminDashboard";
 import VoterDashboard from "./pages/VoterDashboard";
 import Register from "./pages/Register";
 
@@ -81,6 +82,11 @@ function App() {
                 {/* ADMIN DASHBOARD */}
                 {user.role === "ADMIN" && (
                     <AdminDashboard />
+                )}
+
+                {/* SUPER ADMIN DASHBOARD */}
+                {user.role === "SUPER_ADMIN" && (
+                    <SuperAdminDashboard />
                 )}
 
                 {/* VOTER DASHBOARD */}

@@ -8,7 +8,7 @@ const register = async (req, res) => {
     let connection;
 
     try {
-        const { name, email, password } = req.body;
+        const { name, email, password, organizationCode } = req.body;
 
         if (
             typeof name !== "string" ||
@@ -21,6 +21,18 @@ const register = async (req, res) => {
             return res.status(400).json({
                 success: false,
                 message: "Name, email and password are required"
+            });
+        }
+
+        const orgCode =
+            typeof organizationCode === "string"
+                ? organizationCode.trim().toLowerCase()
+                : "";
+
+        if (!orgCode) {
+            return res.status(400).json({
+                success: false,
+                message: "Organization code is required"
             });
         }
 
@@ -48,14 +60,61 @@ const register = async (req, res) => {
             });
         }
 
+        // Find the organization and lock it so the voter limit is
+        // checked safely when several people register together.
+        const [organizations] = await connection.query(
+            `SELECT id, status, voter_limit
+             FROM organizations
+             WHERE slug = ?
+             FOR UPDATE`,
+            [orgCode]
+        );
+
+        if (organizations.length === 0) {
+            await connection.rollback();
+
+            return res.status(400).json({
+                success: false,
+                message: "Unknown organization code"
+            });
+        }
+
+        const organization = organizations[0];
+
+        if (organization.status !== "ACTIVE") {
+            await connection.rollback();
+
+            return res.status(403).json({
+                success: false,
+                message: "This organization is not accepting registrations"
+            });
+        }
+
+        const [voterCountRows] = await connection.query(
+            `SELECT COUNT(*) AS total
+             FROM users
+             WHERE organization_id = ? AND role = 'VOTER'`,
+            [organization.id]
+        );
+
+        if (Number(voterCountRows[0].total) >= organization.voter_limit) {
+            await connection.rollback();
+
+            return res.status(403).json({
+                success: false,
+                message: "This organization has reached its voter limit"
+            });
+        }
+
         // Hash password
         const hashedPassword = await bcrypt.hash(password, 10);
 
         // Create user
         const [result] = await connection.query(
-            `INSERT INTO users (name, email, password, role, status)
-             VALUES (?, ?, ?, 'VOTER', 'PENDING')`,
-            [name.trim(), normalizedEmail, hashedPassword]
+            `INSERT INTO users
+                (name, email, password, role, status, organization_id)
+             VALUES (?, ?, ?, 'VOTER', 'PENDING', ?)`,
+            [name.trim(), normalizedEmail, hashedPassword, organization.id]
         );
 
         // Create voter record
@@ -124,7 +183,10 @@ const login = async (req, res) => {
         const normalizedEmail = email.trim().toLowerCase();
 
         const [users] = await pool.query(
-            "SELECT * FROM users WHERE email = ?",
+            `SELECT u.*, o.status AS organization_status
+             FROM users u
+             LEFT JOIN organizations o ON o.id = u.organization_id
+             WHERE u.email = ?`,
             [normalizedEmail]
         );
 
@@ -161,10 +223,30 @@ const login = async (req, res) => {
             });
         }
 
+        // Everyone except a super admin must belong to an organization.
+        if (user.role !== "SUPER_ADMIN" && !user.organization_id) {
+            return res.status(403).json({
+                success: false,
+                message: "Your account is not linked to an organization. Please contact your administrator."
+            });
+        }
+
+        // Block everyone in a suspended organization.
+        if (
+            user.organization_id &&
+            user.organization_status === "SUSPENDED"
+        ) {
+            return res.status(403).json({
+                success: false,
+                message: "Your organization's access has been suspended. Please contact the platform administrator."
+            });
+        }
+
         const token = jwt.sign(
             {
                 id: user.id,
-                role: user.role
+                role: user.role,
+                organizationId: user.organization_id
             },
             process.env.JWT_SECRET,
             {
@@ -181,7 +263,8 @@ const login = async (req, res) => {
                 name: user.name,
                 email: user.email,
                 role: user.role,
-                status: user.status
+                status: user.status,
+                organizationId: user.organization_id
             }
         });
 
