@@ -29,6 +29,7 @@ const listOrganizations = async (req, res) => {
                     o.slug,
                     o.status,
                     o.voter_limit,
+                    o.verification_mode,
                     o.created_at,
                     (SELECT COUNT(*) FROM users u
                       WHERE u.organization_id = o.id
@@ -98,14 +99,34 @@ const createOrganization = async (req, res) => {
             });
         }
 
+        const verificationMode =
+            req.body.verificationMode === undefined ||
+            req.body.verificationMode === ""
+                ? "PUBLIC_ELECTION"
+                : req.body.verificationMode;
+
+        if (!["PUBLIC_ELECTION", "MEMBER_LIST"].includes(verificationMode)) {
+            return res.status(400).json({
+                success: false,
+                message:
+                    "Verification mode must be PUBLIC_ELECTION or MEMBER_LIST"
+            });
+        }
+
         let result;
 
         try {
             [result] = await pool.query(
                 `INSERT INTO organizations
-                 (name, slug, voter_limit, created_by)
-                 VALUES (?, ?, ?, ?)`,
-                [name, slug, Number(voterLimitInput), req.user.id]
+                 (name, slug, voter_limit, verification_mode, created_by)
+                 VALUES (?, ?, ?, ?, ?)`,
+                [
+                    name,
+                    slug,
+                    Number(voterLimitInput),
+                    verificationMode,
+                    req.user.id
+                ]
             );
         } catch (insertError) {
             if (insertError.code === "ER_DUP_ENTRY") {
@@ -124,7 +145,7 @@ const createOrganization = async (req, res) => {
             action: "ORGANIZATION_CREATED",
             entityType: "ORGANIZATION",
             entityId: result.insertId,
-            description: `Created organization "${name}" (${slug}).`,
+            description: `Created organization "${name}" (${slug}), mode ${verificationMode}.`,
             ipAddress: req.ip
         });
 

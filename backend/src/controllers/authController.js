@@ -8,7 +8,7 @@ const register = async (req, res) => {
     let connection;
 
     try {
-        const { name, email, password, organizationCode } = req.body;
+        const { name, email, password, organizationCode, memberId } = req.body;
 
         if (
             typeof name !== "string" ||
@@ -63,7 +63,7 @@ const register = async (req, res) => {
         // Find the organization and lock it so the voter limit is
         // checked safely when several people register together.
         const [organizations] = await connection.query(
-            `SELECT id, status, voter_limit
+            `SELECT id, status, voter_limit, verification_mode
              FROM organizations
              WHERE slug = ?
              FOR UPDATE`,
@@ -106,6 +106,51 @@ const register = async (req, res) => {
             });
         }
 
+        // Member-list organizations: the email AND member ID must match an
+        // active entry on the list that nobody has registered yet.
+        const isMemberList = organization.verification_mode === "MEMBER_LIST";
+        let member = null;
+
+        if (isMemberList) {
+            const memberCode =
+                typeof memberId === "string" ? memberId.trim() : "";
+
+            if (!memberCode) {
+                await connection.rollback();
+
+                return res.status(400).json({
+                    success: false,
+                    message: "Member ID is required for this organization"
+                });
+            }
+
+            const [memberRows] = await connection.query(
+                `SELECT id, status, user_id
+                 FROM organization_members
+                 WHERE organization_id = ?
+                   AND email = ?
+                   AND member_code = ?
+                 FOR UPDATE`,
+                [organization.id, normalizedEmail, memberCode]
+            );
+
+            if (
+                memberRows.length === 0 ||
+                memberRows[0].status !== "ACTIVE" ||
+                memberRows[0].user_id
+            ) {
+                await connection.rollback();
+
+                return res.status(403).json({
+                    success: false,
+                    message:
+                        "Your email and member ID were not found on this organization's member list."
+                });
+            }
+
+            member = memberRows[0];
+        }
+
         // Hash password
         const hashedPassword = await bcrypt.hash(password, 10);
 
@@ -113,23 +158,51 @@ const register = async (req, res) => {
         const [result] = await connection.query(
             `INSERT INTO users
                 (name, email, password, role, status, organization_id)
-             VALUES (?, ?, ?, 'VOTER', 'PENDING', ?)`,
-            [name.trim(), normalizedEmail, hashedPassword, organization.id]
+             VALUES (?, ?, ?, 'VOTER', ?, ?)`,
+            [
+                name.trim(),
+                normalizedEmail,
+                hashedPassword,
+                isMemberList ? "APPROVED" : "PENDING",
+                organization.id
+            ]
         );
 
         // Create voter record
-        await connection.query(
-            `INSERT INTO voters (user_id)
-             VALUES (?)`,
-            [result.insertId]
-        );
+        if (isMemberList) {
+            // Listed members are approved automatically.
+            const voterId =
+                `VR${new Date().getFullYear()}` +
+                String(result.insertId).padStart(4, "0");
+
+            await connection.query(
+                `INSERT INTO voters (user_id, voter_id, verification_status)
+                 VALUES (?, ?, 'APPROVED')`,
+                [result.insertId, voterId]
+            );
+
+            await connection.query(
+                `UPDATE organization_members
+                 SET user_id = ?
+                 WHERE id = ? AND user_id IS NULL`,
+                [result.insertId, member.id]
+            );
+        } else {
+            await connection.query(
+                `INSERT INTO voters (user_id)
+                 VALUES (?)`,
+                [result.insertId]
+            );
+        }
 
         // Commit transaction
         await connection.commit();
 
         return res.status(201).json({
             success: true,
-            message: "Registration successful. Waiting for admin approval.",
+            message: isMemberList
+                ? "Registration successful. You are on the member list, so you can log in now."
+                : "Registration successful. Waiting for admin approval.",
             userId: result.insertId
         });
 
@@ -183,7 +256,7 @@ const login = async (req, res) => {
         const normalizedEmail = email.trim().toLowerCase();
 
         const [users] = await pool.query(
-            `SELECT u.*, o.status AS organization_status
+            `SELECT u.*, o.status AS organization_status, o.verification_mode AS verification_mode
              FROM users u
              LEFT JOIN organizations o ON o.id = u.organization_id
              WHERE u.email = ?`,
@@ -264,7 +337,8 @@ const login = async (req, res) => {
                 email: user.email,
                 role: user.role,
                 status: user.status,
-                organizationId: user.organization_id
+                organizationId: user.organization_id,
+                verificationMode: user.verification_mode || null
             }
         });
 

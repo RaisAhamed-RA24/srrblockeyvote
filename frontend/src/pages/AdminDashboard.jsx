@@ -2,8 +2,20 @@
 import { useCallback, useEffect, useState } from "react";
 import API from "../api";
 import IdentityReview from "./IdentityReview";
+import MemberManagement from "./MemberManagement";
 
 function AdminDashboard() {
+    const isMemberListOrganization = (() => {
+        try {
+            return (
+                JSON.parse(localStorage.getItem("user"))?.verificationMode ===
+                "MEMBER_LIST"
+            );
+        } catch {
+            return false;
+        }
+    })();
+
     const [voters, setVoters] = useState([]);
     const [elections, setElections] = useState([]);
 
@@ -324,7 +336,11 @@ function AdminDashboard() {
             </section>
 
             {/* IDENTITY REVIEW */}
-            <IdentityReview />
+            {isMemberListOrganization ? (
+                <MemberManagement />
+            ) : (
+                <IdentityReview />
+            )}
 
             {/* ADMIN ACTIVITY LOG */}
             <section className="section">

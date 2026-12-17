@@ -34,7 +34,8 @@ const authenticate = async (req, res, next) => {
                     u.role,
                     u.status,
                     u.organization_id,
-                    o.status AS organization_status
+                    o.status AS organization_status,
+                    o.verification_mode
              FROM users u
              LEFT JOIN organizations o
                     ON o.id = u.organization_id
@@ -79,7 +80,8 @@ const authenticate = async (req, res, next) => {
         req.user = {
             id: account.id,
             role: account.role,
-            organizationId: account.organization_id
+            organizationId: account.organization_id,
+            verificationMode: account.verification_mode
         };
 
         next();

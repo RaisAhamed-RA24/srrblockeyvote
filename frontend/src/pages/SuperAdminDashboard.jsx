@@ -16,7 +16,8 @@ function SuperAdminDashboard() {
     const [orgForm, setOrgForm] = useState({
         name: "",
         slug: "",
-        voterLimit: "100"
+        voterLimit: "100",
+        verificationMode: "PUBLIC_ELECTION"
     });
 
     const [adminTargetId, setAdminTargetId] = useState(null);
@@ -58,11 +59,17 @@ function SuperAdminDashboard() {
             const response = await API.post("/superadmin/organizations", {
                 name: orgForm.name,
                 slug: orgForm.slug,
-                voterLimit: orgForm.voterLimit
+                voterLimit: orgForm.voterLimit,
+                verificationMode: orgForm.verificationMode
             });
 
             showMessage(response.data.message);
-            setOrgForm({ name: "", slug: "", voterLimit: "100" });
+            setOrgForm({
+                name: "",
+                slug: "",
+                voterLimit: "100",
+                verificationMode: "PUBLIC_ELECTION"
+            });
             await loadOrganizations();
         } catch (error) {
             showMessage(
@@ -177,6 +184,22 @@ function SuperAdminDashboard() {
                         })
                     }
                 />{" "}
+                <select
+                    value={orgForm.verificationMode}
+                    onChange={(e) =>
+                        setOrgForm({
+                            ...orgForm,
+                            verificationMode: e.target.value
+                        })
+                    }
+                >
+                    <option value="PUBLIC_ELECTION">
+                        Public election (Aadhaar/EPIC)
+                    </option>
+                    <option value="MEMBER_LIST">
+                        Member list (CSV)
+                    </option>
+                </select>{" "}
                 <button type="submit" disabled={busy}>
                     Create
                 </button>
@@ -196,6 +219,7 @@ function SuperAdminDashboard() {
                             <th style={cellStyle}>Admins</th>
                             <th style={cellStyle}>Voters</th>
                             <th style={cellStyle}>Voter limit</th>
+                            <th style={cellStyle}>Verification</th>
                             <th style={cellStyle}>Actions</th>
                         </tr>
                     </thead>
@@ -213,6 +237,12 @@ function SuperAdminDashboard() {
                                 </td>
                                 <td style={cellStyle}>
                                     {organization.voter_limit}
+                                </td>
+                                <td style={cellStyle}>
+                                    {organization.verification_mode ===
+                                    "MEMBER_LIST"
+                                        ? "Member list"
+                                        : "Public election"}
                                 </td>
                                 <td style={cellStyle}>
                                     <button

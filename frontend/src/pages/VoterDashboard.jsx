@@ -8,6 +8,17 @@ import API from "../api";
 import IdentityVerification from "./IdentityVerification";
 
 function VoterDashboard() {
+    const isMemberListVoter = (() => {
+        try {
+            return (
+                JSON.parse(localStorage.getItem("user"))?.verificationMode ===
+                "MEMBER_LIST"
+            );
+        } catch {
+            return false;
+        }
+    })();
+
     const [elections, setElections] = useState([]);
     const [selectedElection, setSelectedElection] = useState(null);
     const [candidates, setCandidates] = useState([]);
@@ -37,7 +48,7 @@ function VoterDashboard() {
         }
     };
 
-        useEffect(() => {
+    useEffect(() => {
         loadElections();
 
         const loadBiometricStatus = async () => {
@@ -274,7 +285,7 @@ function VoterDashboard() {
             </header>
 
             {/* IDENTITY VERIFICATION */}
-            <IdentityVerification />
+            {!isMemberListVoter && <IdentityVerification />}
 
             {/* SECURITY STATUS */}
             <section className="section">

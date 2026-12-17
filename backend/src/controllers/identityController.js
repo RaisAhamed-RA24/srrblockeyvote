@@ -94,6 +94,12 @@ async function submitIdentity(req, res) {
       return res.status(403).json({ message: "Voters only." });
     }
 
+    if (req.user.verificationMode === "MEMBER_LIST") {
+      return res.status(409).json({
+        message: "Your organization does not use identity documents.",
+      });
+    }
+
     const aadhaarLast4 = String(req.body.aadhaarLast4 || "").trim();
     const epicNumber = String(req.body.epicNumber || "")
       .trim()
@@ -233,6 +239,13 @@ async function uploadIdentityDocuments(req, res) {
     if (req.user.role !== "VOTER") {
       await Promise.all(uploadedPaths.map(safeDeleteFile));
       return res.status(403).json({ message: "Voters only." });
+    }
+
+    if (req.user.verificationMode === "MEMBER_LIST") {
+      await Promise.all(uploadedPaths.map(safeDeleteFile));
+      return res.status(409).json({
+        message: "Your organization does not use identity documents.",
+      });
     }
 
     const aadhaarFile = req.files?.aadhaarDocument?.[0];

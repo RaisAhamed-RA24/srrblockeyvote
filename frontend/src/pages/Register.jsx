@@ -9,7 +9,8 @@ function Register() {
         email: "",
         password: "",
         confirmPassword: "",
-        organizationCode: ""
+        organizationCode: "",
+        memberId: ""
     });
 
     const [message, setMessage] = useState("");
@@ -48,15 +49,16 @@ function Register() {
         try {
             setLoading(true);
 
-            await API.post("/auth/register", {
+            const response = await API.post("/auth/register", {
                 name: form.name,
                 email: form.email,
                 password: form.password,
-                organizationCode: form.organizationCode
+                organizationCode: form.organizationCode,
+                memberId: form.memberId
             });
 
             setMessage(
-                "Registration successful! Your account is pending admin approval."
+                response.data.message || "Registration successful!"
             );
 
             setForm({
@@ -64,7 +66,8 @@ function Register() {
                 email: "",
                 password: "",
                 confirmPassword: "",
-                organizationCode: ""
+                organizationCode: "",
+                memberId: ""
             });
 
         } catch (error) {
@@ -141,6 +144,18 @@ function Register() {
                             value={form.organizationCode}
                             onChange={handleChange}
                             placeholder="Code given by your organization"
+                        />
+                    </div>
+
+                    <div className="form-field">
+                        <label>Member ID (if your organization gave you one)</label>
+
+                        <input
+                            type="text"
+                            name="memberId"
+                            value={form.memberId}
+                            onChange={handleChange}
+                            placeholder="Member or employee ID"
                         />
                     </div>
 
